@@ -4,8 +4,8 @@ A rhythm platformer made with Godot 4: the cube runs on its own, you only jump. 
 rings, gravity flips and ship sections, a practice mode with checkpoints, a bot that can play every level for you,
 five player styles with free colours, and music for each level.
 
-**Play in the browser:** https://toczler.github.io/kubus/ · **Download** for Windows and Linux:
-[latest release](https://github.com/toczler/kubus/releases/latest)
+**Download** for Windows and Linux: [latest release](https://github.com/toczler/kubus/releases/latest).
+The game runs fully offline on the desktop; there is no browser version.
 
 The interface is in **German** ("Kubus" means cube). Source code comments are in English; the identifiers are German.
 
@@ -52,8 +52,9 @@ Progress, best results and settings are saved locally (`user://kubus.json`).
   by the game's own music code in an earlier browser version.
 - **Reference** (`referenz/`): the original JavaScript physics, bot and levels the Godot port was built from.
   `werkzeuge/golden_export.js` turns them into `godot/daten/` and the test cases in `godot/testdaten/`.
-- **Leaderboard** (`kubus_api.gd`, optional): the game can submit runs to an HTTP leaderboard server that replays
-  them with the same physics. No server is included or configured; by default the game is fully offline.
+- **Leaderboard** (`kubus_api.gd`, development only): with `--server=<url>` or `KUBUS_API` the game can submit runs
+  to an HTTP leaderboard server that replays them with the same physics. No server is included; without one the
+  leaderboard menu is hidden and the game is fully offline.
 
 ## Run, test, export
 
@@ -72,20 +73,17 @@ Exports need the Godot export templates; set `$env:GODOT` if `godot` is not on y
 ```powershell
 ./export_windows.ps1   # export/windows/Kubus.exe (single file)
 ./export_linux.ps1     # export/linux/kubus.x86_64
-./export_web.ps1       # export/web/ (single-threaded, works on plain static hosting such as GitHub Pages)
 ```
 
 ## Files
 
 | Path | What it is |
 |---|---|
-| `godot/` | The Godot project (`skripte/` scripts, `daten/` levels and bot solutions, `audio/` music, `schrift/` fonts, `testdaten/` test cases) |
+| `godot/` | The Godot project (`skripte/` scripts, `daten/` levels and bot solutions, `audio/` music, `testdaten/` test cases) |
 | `referenz/` | JavaScript reference: physics, bot, levels |
 | `werkzeuge/` | Tool that exports the reference data for Godot |
 | `docs/` | Screenshots |
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The fonts in `godot/schrift/` (Noto Emoji, Noto Sans Symbols, Noto Sans Symbols 2,
-Noto Sans Math) are under the SIL Open Font License 1.1, see the `OFL-*.txt` files next to them. The web version
-uses them because browsers give Godot no system emoji font.
+MIT, see [LICENSE](LICENSE).

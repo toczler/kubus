@@ -110,7 +110,7 @@ func _ready() -> void:
 	add_child(api)
 	if args.has("grafik"):
 		grafik_test = int(args["grafik"])   # for measurements only, not saved
-	api.basis = _server_adresse(args.get("server", OS.get_environment("KUBUS_API") if OS.get_environment("KUBUS_API") != "" else spei.einst["server"]))
+	api.basis = _server_adresse(args.get("server", OS.get_environment("KUBUS_API")))   # offline unless set for development
 	_daten_laden()
 	_welt_aufbauen()
 	_audio_aufbauen()
@@ -521,7 +521,7 @@ func _ziel() -> void:
 		if neu:
 			_lauf_merken(f)
 			_einreichen(idx, 100, true)
-		else:
+		elif online:
 			geschafft_rang.text = "Schon in der Rangliste mit 100 %"
 	spei.speichern()
 	geschafft_titel.text = titel
@@ -804,13 +804,6 @@ func _rang_text(t: String, leise := false) -> void:
 func _theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 22
-	if OS.has_feature("web"):
-		# browsers give Godot no system emoji font: bundled Noto fonts (SIL OFL, see schrift/) as fallbacks
-		var f := FontVariation.new()
-		f.base_font = ThemeDB.fallback_font
-		f.fallbacks = [load("res://schrift/NotoEmoji.ttf"), load("res://schrift/NotoSansSymbols2-Regular.ttf"),
-			load("res://schrift/NotoSansSymbols.ttf"), load("res://schrift/NotoSansMath-Regular.ttf")]
-		t.default_font = f
 	var box := func(bg: Color, rand: Color, r := 12) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg
@@ -1012,9 +1005,10 @@ func _haupt_bauen() -> void:
 	v.add_child(z2)
 	var kv := _knopf(z2, "⛶  Vollbild", func():
 		_vollbild(not _ist_vollbild()))
-	var kk := _knopf(z2, "🏆  Rangliste & Name", func(): _zeige("konto"))
 	kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if api.aktiv():   # leaderboard only with a development server
+		var kk := _knopf(z2, "🏆  Rangliste & Name", func(): _zeige("konto"))
+		kk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	knopf_grafik = _knopf(v, "", func():
 		spei.einst["grafik"] = (int(spei.einst["grafik"]) + 1) % 3
 		spei.einst["grafik_auto"] = false
@@ -1022,8 +1016,7 @@ func _haupt_bauen() -> void:
 		_grafik_anwenden()
 		_haupt_auffrischen())
 	gesamt_label = _label(v, "", true)
-	if not OS.has_feature("web"):   # a browser tab cannot be closed by the game
-		_knopf(v, "Beenden", func(): get_tree().quit())
+	_knopf(v, "Beenden", func(): get_tree().quit())
 	_konto_bauen()
 
 func _konto_bauen() -> void:
