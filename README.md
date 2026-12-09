@@ -45,9 +45,13 @@ Progress, best results and settings are saved locally (`user://kubus.json`).
   physics or randomness. Same inputs always give the same run, so runs can be replayed and checked.
 - **Bot** (`kubus_bot.gd`): a depth-first search over the real physics finds an input sequence for each level. The
   solutions are stored in `godot/daten/bot.json` for the demo mode.
-- **Drawing** (`welt.gd`, `spieler_zeichner.gd`): everything is drawn in code at native resolution with HDR glow,
-  parallax and particles; the picture is interpolated between physics steps, so it stays smooth at 144 Hz.
-  Three graphics levels; the game steps down by itself if the frame rate is too low.
+- **Drawing** (`welt.gd`, `kulisse.gd`, `level_teil.gd`, `spieler_zeichner.gd`, `stimmung.gd`): everything is drawn
+  in code in a flat style with dark outlines: a dusky sky with moon and three mountain layers (parallax), rock terrain
+  with an overgrown top, pale spikes. Each level has its own colour mood. Static parts are drawn once and only moved:
+  the background is rendered at half resolution, the level in pieces of 16 columns, each piece as a single triangle
+  list. Only the player, objects and particles are drawn every frame, interpolated between physics steps.
+  The project uses the Compatibility renderer (OpenGL), which is faster than Forward+ for this 2D game on integrated
+  graphics. Three graphics levels (540p, 720p, native); the game steps down by itself if the frame rate is too low.
 - **Sound** (`klang.gd`): effects are synthesised at runtime. The level music (`godot/audio/*.ogg`) was generated
   by the game's own music code in an earlier browser version.
 - **Reference** (`referenz/`): the original JavaScript physics, bot and levels the Godot port was built from.

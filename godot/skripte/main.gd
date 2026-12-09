@@ -92,7 +92,6 @@ var stile_box: HBoxContainer
 var farben1_box: HBoxContainer
 var farben2_box: HBoxContainer
 var spieler_vorschau: Control
-var env: Environment
 var knopf_grafik: Button
 var ui_root: Control
 var grafik_test := -1
@@ -157,20 +156,7 @@ func _daten_laden() -> void:
 # ===================================================================== setup
 
 func _welt_aufbauen() -> void:
-	# glow for the bright parts (colours above 1.0); 2D HDR is enabled in the project settings
-	env = Environment.new()
-	env.background_mode = Environment.BG_CANVAS
-	env.glow_enabled = true
-	env.glow_intensity = 0.65
-	env.glow_strength = 1.1
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 0.95
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	for i in 7:
-		env.set_glow_level(i, 1.0 if i in [1, 2, 3, 4] else 0.0)
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
+	# flat style: no HDR glow (it cost most of the frame time on integrated graphics)
 	welt = Welt.new()
 	welt.m = self
 	add_child(welt)
@@ -240,17 +226,13 @@ func _ui_skalieren() -> void:
 	ui_root.position = Vector2.ZERO
 	ui_root.size = v / k
 
-## Graphics levels: 0 = 540p upscaled, no glow; 1 = 720p upscaled with glow; 2 = native resolution, glow, 4x MSAA.
-## Fewer pixels = faster on weak GPUs (integrated Intel graphics cannot do Full HD with glow smoothly).
+## Graphics levels: 0 = 540p upscaled; 1 = 720p upscaled; 2 = native resolution.
+## Fewer pixels = faster on weak GPUs. The project uses the Compatibility renderer (OpenGL): for this purely 2D game it
+## held a steady 60 fps at 1080p on integrated Intel graphics, where Forward+ (Vulkan) only reached about 51.
+## (OpenGL has no 2D MSAA; edges are smoothed by the antialiased outlines.)
 func _grafik_anwenden() -> void:
 	var q: int = grafik_test if grafik_test >= 0 else int(spei.einst["grafik"])
-	var vp := get_viewport()
 	var w := get_window()
-	env.glow_enabled = q >= 1
-	for i in 7:
-		env.set_glow_level(i, 1.0 if i in ([2, 3] if q == 1 else [1, 2, 3, 4]) else 0.0)
-	vp.use_hdr_2d = q >= 1
-	vp.msaa_2d = Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_DISABLED
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if q >= 2 else Window.CONTENT_SCALE_MODE_VIEWPORT
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	w.content_scale_size = Vector2i(960, 540) if q == 0 else Vector2i(1280, 720)
@@ -680,7 +662,7 @@ func _grafik_automatik(dt: float) -> void:
 		spei.speichern()
 		_grafik_anwenden()
 		if phase == "spiel":
-			_meldung("Grafik: %s (automatisch, damit es flüssig läuft)" % GRAFIK[int(spei.einst["grafik"])], 2.5)
+			_meldung("Grafik: %s (automatisch)" % GRAFIK[int(spei.einst["grafik"])], 2.5)
 
 func _puls_berechnen(_jetzt: float) -> void:
 	# no rhythmic flashing (removed on purpose): background, floor, rings and glow stay calm.
@@ -801,10 +783,14 @@ func _rang_text(t: String, leise := false) -> void:
 
 # ===================================================================== user interface
 
+## UI in the style of the playfield: dark, nearly opaque panels with a thin light frame, small corners,
+## text with a dark outline, amber for focus and progress.
 func _theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 22
-	var box := func(bg: Color, rand: Color, r := 12) -> StyleBoxFlat:
+	var u := Stimmung.UMRISS
+	var amber := Color("#f2b84b")
+	var box := func(bg: Color, rand: Color, r := 4, schatten := false) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg
 		sb.border_color = rand
@@ -815,22 +801,42 @@ func _theme() -> Theme:
 		sb.content_margin_top = 9
 		sb.content_margin_bottom = 9
 		sb.anti_aliasing = true
+		if schatten:
+			sb.shadow_color = Color(0, 0, 0, 0.45)
+			sb.shadow_size = 10
+			sb.shadow_offset = Vector2(0, 5)
 		return sb
-	t.set_stylebox("normal", "Button", box.call(Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.25)))
-	t.set_stylebox("panel", "PopupPanel", box.call(Color(0.04, 0.05, 0.1, 0.95), Color(1, 1, 1, 0.3)))
-	t.set_stylebox("hover", "Button", box.call(Color(1, 1, 1, 0.2), Color(1, 1, 1, 0.6)))
-	t.set_stylebox("pressed", "Button", box.call(Color(1, 1, 1, 0.32), Color(1, 1, 1, 0.8)))
-	t.set_stylebox("focus", "Button", box.call(Color(1, 1, 1, 0.14), Color("#2ef2ff")))
-	t.set_stylebox("disabled", "Button", box.call(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.1)))
-	t.set_stylebox("panel", "PanelContainer", box.call(Color(0.03, 0.04, 0.09, 0.72), Color(1, 1, 1, 0.18), 18))
-	t.set_stylebox("normal", "LineEdit", box.call(Color(0, 0, 0, 0.4), Color(1, 1, 1, 0.25), 8))
-	t.set_stylebox("focus", "LineEdit", box.call(Color(0, 0, 0, 0.5), Color("#2ef2ff"), 8))
+	var knopf := Color("#2a2433")
+	t.set_stylebox("normal", "Button", box.call(knopf, Color("#5b5068")))
+	t.set_stylebox("hover", "Button", box.call(knopf.lerp(Color.WHITE, 0.1), Color("#c9b9a0")))
+	t.set_stylebox("pressed", "Button", box.call(Color("#4a3a2a"), amber))
+	t.set_stylebox("focus", "Button", box.call(Color(1, 1, 1, 0.04), amber))
+	t.set_stylebox("disabled", "Button", box.call(Color("#1c1822"), Color("#3a3342")))
+	# choice buttons (mode, player style): the chosen one is disabled, but must look selected, not switched off
+	t.set_type_variation("Auswahl", "Button")
+	t.set_stylebox("disabled", "Auswahl", box.call(Color("#4a3a2a"), amber))
+	t.set_color("font_disabled_color", "Auswahl", Color("#ffe6b0"))
+	t.set_stylebox("panel", "PopupPanel", box.call(Color("#15111b"), Color("#6b5e78")))
+	t.set_stylebox("panel", "PanelContainer", box.call(Color(0.08, 0.065, 0.1, 0.94), Color("#6b5e78"), 6, true))
+	t.set_stylebox("normal", "LineEdit", box.call(Color("#0f0c14"), Color("#5b5068")))
+	t.set_stylebox("focus", "LineEdit", box.call(Color("#0f0c14"), amber))
+	for k in ["Button", "Label"]:
+		t.set_color("font_outline_color", k, u)
+		t.set_constant("outline_size", k, 5)
+	t.set_color("font_color", "Button", Color("#efe6d6"))
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_focus_color", "Button", Color("#ffe6b0"))
+	t.set_color("font_color", "Label", Color("#efe6d6"))
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(1, 1, 1, 0.12)
-	bg.set_corner_radius_all(6)
+	bg.bg_color = Color(0.06, 0.05, 0.08, 0.75)
+	bg.border_color = u
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(3)
 	var fg := StyleBoxFlat.new()
-	fg.bg_color = Color(1.2, 1.6, 2.0)
-	fg.set_corner_radius_all(6)
+	fg.bg_color = amber
+	fg.border_color = u
+	fg.set_border_width_all(2)
+	fg.set_corner_radius_all(3)
 	t.set_stylebox("background", "ProgressBar", bg)
 	t.set_stylebox("fill", "ProgressBar", fg)
 	return t
@@ -888,7 +894,8 @@ func _ui_aufbauen() -> void:
 	meldung_label.offset_left = -300
 	meldung_label.offset_right = 300
 	meldung_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	meldung_label.add_theme_font_size_override("font_size", 40)
+	meldung_label.add_theme_font_size_override("font_size", 34)
+	meldung_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meldung_label.modulate.a = 0.0
 	meldung_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(meldung_label)
@@ -905,7 +912,7 @@ func _ui_aufbauen() -> void:
 	root.add_child(menue)
 	dim = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0.06, 0.03, 0.08, 0.5)
 	menue.add_child(dim)
 	_haupt_bauen()
 	_level_bauen()
@@ -934,7 +941,8 @@ func _screen(name: String, titel: String, breite := 560) -> VBoxContainer:
 		var l := Label.new()
 		l.text = titel
 		l.add_theme_font_size_override("font_size", 44 if name == "haupt" else 34)
-		l.add_theme_color_override("font_color", Color(1.5, 1.7, 2.0))
+		l.add_theme_color_override("font_color", Color("#f6e7c8"))
+		l.add_theme_constant_override("outline_size", 8)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	screens[name] = c
@@ -1073,6 +1081,7 @@ func _haupt_auffrischen() -> void:
 			ges += 1
 		vers += int(f["versuche"])
 	gesamt_label.text = "%d von %d Level geschafft · %d Versuche" % [ges, levels.size(), vers] if vers > 0 else ""
+	gesamt_label.visible = vers > 0   # an empty label left a gap in the menu
 	if name_info.text == "":
 		_name_info_setzen("")
 
@@ -1133,6 +1142,8 @@ func _level_bauen() -> void:
 		spei.einst["uebung"] = true
 		spei.speichern()
 		_level_aufbauen())
+	modus_normal.theme_type_variation = "Auswahl"
+	modus_uebung.theme_type_variation = "Auswahl"
 	modus_text = _label(v, "", true)
 	karten_box = HBoxContainer.new()
 	karten_box.add_theme_constant_override("separation", 14)
@@ -1250,6 +1261,7 @@ func _spieler_auffrischen() -> void:
 		var b := Button.new()
 		b.text = st[1]
 		b.disabled = st[0] == stil
+		b.theme_type_variation = "Auswahl"
 		b.pressed.connect(func():
 			spei.einst["stil"] = st[0]
 			spei.speichern()
@@ -1308,7 +1320,7 @@ func _geschafft_bauen() -> void:
 	var v := _screen("geschafft", "", 560)
 	geschafft_titel = _label(v, "Level geschafft!")
 	geschafft_titel.add_theme_font_size_override("font_size", 40)
-	geschafft_titel.add_theme_color_override("font_color", Color(2.0, 1.7, 0.6))
+	geschafft_titel.add_theme_color_override("font_color", Color("#ffcf5a"))
 	geschafft_werte = _label(v, "")
 	geschafft_rang = _label(v, "", true)
 	_knopf(v, "↻  Nochmal", func(): _starten(idx, {"uebung": uebung, "bot": bot}))
